@@ -2,14 +2,19 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ArrowRight, ArrowUpRight } from 'lucide-react';
 import {
-  groupMaps,
-  projects,
+  contentByLang,
+  type Language,
   type MapNode,
   type Project,
   type ProjectGroup,
 } from '@/data/content';
 
 const GROUPS: ProjectGroup[] = ['Ploomes', 'Tergo', 'Pessoal'];
+const BASE = import.meta.env.BASE_URL;
+const GROUP_ICONS: Partial<Record<ProjectGroup, string>> = {
+  Ploomes: `${BASE}assets/ploomes-icon.svg`,
+  Tergo: `${BASE}assets/tergo-icon.png`,
+};
 
 function edgePath(a: MapNode, b: MapNode) {
   const ax = a.x + a.w / 2;
@@ -24,14 +29,19 @@ function edgePath(a: MapNode, b: MapNode) {
 }
 
 export function ProductMap({
+  lang,
   selected,
   setSelected,
 }: {
+  lang: Language;
   selected: number;
   setSelected: (n: number) => void;
 }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const { projects, groupMaps, ui } = contentByLang[lang];
+  const t = ui.map;
 
   const currentProject: Project = projects[selected] ?? projects[0];
   const currentMap = groupMaps[currentProject.group];
@@ -70,6 +80,9 @@ export function ProductMap({
     tabsRef.current[next]?.focus();
   };
 
+  const mobileContextLabel =
+    currentProject.group === 'Pessoal' ? 'CP Avalanche' : currentProject.group;
+
   return (
     <section id="projetos" className="section" aria-labelledby="projetos-title">
       <div className="wrap">
@@ -79,19 +92,18 @@ export function ProductMap({
           viewport={{ once: false, amount: 0.25 }}
           transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
         >
-          <p className="t-label m-0">01 — Projetos</p>
+          <p className="t-label m-0">{t.eyebrow}</p>
           <h2 id="projetos-title" className="t-section mt-3">
-            Produtos e projetos<span style={{ color: 'var(--brand)' }}>.</span>
+            {t.title}
+            <span style={{ color: 'var(--brand)' }}>.</span>
           </h2>
-          <p className="t-lead mt-4">
-            Escolha um projeto para ver as peças em que atuei, ou clique em uma peça do mapa para ver onde ela entra.
-          </p>
+          <p className="t-lead mt-4">{t.lead}</p>
         </motion.div>
 
         {/* Horizontal product tabs grouped by company with sliding red highlight */}
         <motion.div
           role="tablist"
-          aria-label="Projetos"
+          aria-label={t.ariaTabs}
           className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4"
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -103,10 +115,22 @@ export function ProductMap({
               .map((p, idx) => ({ p, idx }))
               .filter(({ p }) => p.group === group);
 
+            const groupIcon = GROUP_ICONS[group];
+
             return (
               <div key={group} className="flex flex-col gap-2">
-                <span className="t-label" style={{ fontSize: '0.6875rem' }}>
-                  {group}
+                <span className="t-label inline-flex items-center gap-1.5" style={{ fontSize: '0.6875rem' }}>
+                  {groupIcon && (
+                    <img
+                      src={groupIcon}
+                      alt=""
+                      aria-hidden="true"
+                      width={14}
+                      height={14}
+                      className="w-3.5 h-3.5 object-contain rounded-[3px] flex-none"
+                    />
+                  )}
+                  {t.groupLabels[group]}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {groupItems.map(({ p, idx }) => {
@@ -189,24 +213,10 @@ export function ProductMap({
           }}
         >
           {/* Desktop context-specific SVG architecture diagram */}
-          <div className="hidden lg:flex lg:col-span-8 map-dots relative border-r p-5 flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <span className="t-label flex items-center gap-2" style={{ fontSize: '0.6875rem' }}>
-                <span
-                  aria-hidden="true"
-                  className="inline-block w-2 h-2 rounded-full pulse-dot"
-                  style={{ background: 'var(--brand)' }}
-                />
-                Contexto · {currentProject.group === 'Pessoal' ? 'Club Penguin Avalanche' : currentProject.group}
-              </span>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Clique em uma peça para filtrar
-              </span>
-            </div>
-
+          <div className="hidden lg:flex lg:col-span-8 map-dots relative border-r p-5 flex-col justify-center">
             <AnimatePresence mode="wait">
               <motion.div
-                key={currentProject.group}
+                key={`${lang}-${currentProject.group}`}
                 initial={{ opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
@@ -317,7 +327,7 @@ export function ProductMap({
             <AnimatePresence mode="wait">
               {selectedNode ? (
                 <motion.div
-                  key={`node-${selectedNode.id}`}
+                  key={`node-${lang}-${selectedNode.id}`}
                   initial={{ opacity: 0, x: 12 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -8 }}
@@ -325,7 +335,7 @@ export function ProductMap({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="t-label" style={{ color: 'var(--brand-text)' }}>
-                      Peça · {currentProject.group}
+                      {t.nodePrefix} · {t.groupLabels[currentProject.group]}
                     </span>
                     <button
                       type="button"
@@ -333,7 +343,7 @@ export function ProductMap({
                       className="btn-text text-xs font-mono cursor-pointer"
                       style={{ minHeight: 28 }}
                     >
-                      Voltar ao projeto
+                      {t.backToProject}
                     </button>
                   </div>
                   <h3 className="t-card mt-2">{selectedNode.title}</h3>
@@ -343,7 +353,7 @@ export function ProductMap({
                   <p className="t-small mt-4">{selectedNode.summary}</p>
 
                   <p className="t-label mt-6 mb-3">
-                    Onde entra ({projectsInGroupForNode.length})
+                    {t.usedIn(projectsInGroupForNode.length)}
                   </p>
                   <ul className="list-none p-0 m-0 flex flex-col gap-2">
                     {projectsInGroupForNode.map((p) => {
@@ -384,7 +394,7 @@ export function ProductMap({
                 </motion.div>
               ) : (
                 <motion.div
-                  key={`proj-${currentProject.id}`}
+                  key={`proj-${lang}-${currentProject.id}`}
                   initial={{ opacity: 0, x: 12 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -8 }}
@@ -435,12 +445,12 @@ export function ProductMap({
                       >
                         {currentProject.link.label}
                         <ArrowUpRight aria-hidden className="w-3.5 h-3.5" />
-                        <span className="sr-only">(abre em nova aba)</span>
+                        <span className="sr-only">{t.opensNewTab}</span>
                       </a>
                     )}
                   </div>
 
-                  <p className="t-label mt-6 mb-3">O que eu fiz</p>
+                  <p className="t-label mt-6 mb-3">{t.whatIBuilt}</p>
                   <ul className="list-none p-0 m-0 flex flex-col gap-3">
                     {currentProject.built.map((item, i) => (
                       <motion.li
@@ -463,7 +473,7 @@ export function ProductMap({
 
                   <ul
                     className="mt-6 flex flex-wrap gap-1.5 list-none p-0 m-0"
-                    aria-label="Tecnologias"
+                    aria-label={t.ariaTech}
                   >
                     {currentProject.technologies.map((tech) => (
                       <li key={tech} className="tag">
@@ -477,9 +487,7 @@ export function ProductMap({
 
             {/* Mobile/tablet context-specific node list */}
             <div className="lg:hidden border-t pt-5">
-              <p className="t-label m-0 mb-3">
-                Peças em {currentProject.group === 'Pessoal' ? 'CP Avalanche' : currentProject.group} (toque para filtrar)
-              </p>
+              <p className="t-label m-0 mb-3">{t.mobileNodesTitle(mobileContextLabel)}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {currentMap.nodes.map((node) => {
                   const isActive = activeNodes.has(node.id);
@@ -517,7 +525,7 @@ export function ProductMap({
         </motion.div>
 
         <p className="font-mono text-xs mt-3 mb-0" style={{ color: 'var(--text-muted)' }}>
-          Mapa conceitual da minha atuação em cada contexto. Não representa a arquitetura interna real de nenhuma empresa.
+          {t.footnote}
         </p>
       </div>
     </section>

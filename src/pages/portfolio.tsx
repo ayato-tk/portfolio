@@ -7,19 +7,84 @@ import {
   useTransform,
 } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Check, Copy, Mail, Menu, X } from 'lucide-react';
-import { projects, capabilities, experience, education } from '@/data/content';
+import { contentByLang, type Language } from '@/data/content';
 import { ProductMap } from '@/components/product-map';
 
 const BASE = import.meta.env.BASE_URL;
 const EMAIL = 'lucasmafilzodacosta@gmail.com';
-const NAV = [
-  { href: '#projetos', label: 'Projetos', id: 'projetos' },
-  { href: '#sobre', label: 'Sobre', id: 'sobre' },
-  { href: '#trajetoria', label: 'Trajetória', id: 'trajetoria' },
-];
 
 const EASE: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
 const VIEWPORT = { once: false, amount: 0.18 } as const;
+
+function formatBrazilTime(date: Date): string {
+  const hhmm = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Sao_Paulo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  return `${hhmm} GMT-3`;
+}
+
+function useBrazilClock(): string {
+  const [time, setTime] = useState(() => formatBrazilTime(new Date()));
+
+  useEffect(() => {
+    const tick = () => setTime(formatBrazilTime(new Date()));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return time;
+}
+
+function LanguageSwitch({
+  lang,
+  setLang,
+  label,
+}: {
+  lang: Language;
+  setLang: (l: Language) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex items-stretch border overflow-hidden flex-none"
+      style={{
+        borderRadius: 5,
+        borderColor: 'var(--border-subtle)',
+        background: 'rgba(16, 21, 34, 0.72)',
+      }}
+    >
+      {(['en', 'pt'] as const).map((code) => {
+        const isActive = lang === code;
+        return (
+          <button
+            key={code}
+            type="button"
+            onClick={() => setLang(code)}
+            aria-pressed={isActive}
+            data-testid={`button-lang-${code}`}
+            className="font-mono text-xs font-semibold tracking-wider uppercase cursor-pointer transition-colors"
+            style={{
+              minWidth: 38,
+              minHeight: 34,
+              padding: '6px 10px',
+              border: 'none',
+              background: isActive ? 'var(--brand)' : 'transparent',
+              color: isActive ? 'var(--on-brand)' : 'var(--text-secondary)',
+            }}
+          >
+            {code.toUpperCase()}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function AmbientBackground() {
   useEffect(() => {
@@ -72,10 +137,19 @@ function ScrollProgressBar() {
   );
 }
 
-function Header() {
+function Header({ lang, setLang }: { lang: Language; setLang: (l: Language) => void }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState('');
   const btn = useRef<HTMLButtonElement>(null);
+  const timeStr = useBrazilClock();
+  const t = contentByLang[lang].ui.nav;
+
+  const navItems = [
+    { href: '#projetos', label: t.projects, id: 'projetos' },
+    { href: '#sobre', label: t.about, id: 'sobre' },
+    { href: '#trajetoria', label: t.timeline, id: 'trajetoria' },
+    { href: '#contato', label: t.contact, id: 'contato' },
+  ];
 
   useEffect(() => {
     const ids = ['inicio', 'projetos', 'competencias', 'sobre', 'trajetoria', 'contato'];
@@ -114,10 +188,10 @@ function Header() {
         WebkitBackdropFilter: 'blur(14px)',
       }}
     >
-      <div className="wrap flex items-center justify-between gap-6" style={{ height: 'var(--header-h)' }}>
+      <div className="wrap flex items-center justify-between gap-4 lg:gap-6" style={{ height: 'var(--header-h)' }}>
         <a
           href="#inicio"
-          className="no-underline flex items-center gap-2.5"
+          className="no-underline flex items-center gap-2.5 flex-none"
           style={{ color: 'var(--text-primary)', fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em' }}
           data-testid="link-home"
         >
@@ -128,8 +202,9 @@ function Header() {
           />
           Lucas Mafilzo
         </a>
-        <nav aria-label="Principal" className="hidden md:flex items-center gap-8">
-          {NAV.map((n) => (
+
+        <nav aria-label={t.ariaMain} className="hidden md:flex items-center gap-6 lg:gap-7">
+          {navItems.map((n) => (
             <a
               key={n.id}
               href={n.href}
@@ -140,32 +215,59 @@ function Header() {
               {n.label}
             </a>
           ))}
-          <a
-            href="#contato"
-            className="btn btn-secondary"
-            style={{ minHeight: 44, padding: '10px 18px' }}
-            data-testid="link-nav-contato"
-          >
-            Contato
-          </a>
         </nav>
-        <button
-          ref={btn}
-          type="button"
-          className="md:hidden btn btn-secondary"
-          style={{ minHeight: 44, minWidth: 44, padding: '10px 14px' }}
-          aria-expanded={open}
-          aria-controls="menu-mobile"
-          onClick={() => setOpen((o) => !o)}
-          data-testid="button-menu"
-        >
-          {open ? <X aria-hidden /> : <Menu aria-hidden />}
-          <span>Menu</span>
-        </button>
+
+        <div className="hidden md:flex items-center gap-3.5 flex-none">
+          <div className="text-right leading-tight" data-testid="topbar-clock">
+            <p
+              className="hidden lg:block m-0 text-[13px] font-semibold"
+              style={{ color: 'var(--text-primary)', letterSpacing: '-0.01em' }}
+            >
+              {t.location}
+            </p>
+            <p
+              className="m-0 lg:mt-0.5 font-mono text-xs tabular-nums"
+              style={{ color: 'var(--text-muted)', letterSpacing: '0.03em' }}
+            >
+              {timeStr}
+            </p>
+          </div>
+          <LanguageSwitch lang={lang} setLang={setLang} label={t.languageLabel} />
+        </div>
+
+        <div className="flex md:hidden items-center gap-2.5">
+          <LanguageSwitch lang={lang} setLang={setLang} label={t.languageLabel} />
+          <button
+            ref={btn}
+            type="button"
+            className="btn btn-secondary"
+            style={{ minHeight: 38, minWidth: 38, padding: '8px 12px', fontSize: '0.875rem' }}
+            aria-expanded={open}
+            aria-controls="menu-mobile"
+            onClick={() => setOpen((o) => !o)}
+            data-testid="button-menu"
+          >
+            {open ? <X aria-hidden /> : <Menu aria-hidden />}
+            <span>{t.menu}</span>
+          </button>
+        </div>
       </div>
+
       <div id="menu-mobile" hidden={!open} className="md:hidden border-t" style={{ background: 'var(--canvas)' }}>
-        <nav aria-label="Menu móvel" className="wrap flex flex-col py-4">
-          {[...NAV, { href: '#contato', label: 'Contato', id: 'contato' }].map((n) => (
+        <div className="wrap py-3 border-b flex items-center justify-between gap-4">
+          <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+            {t.location}
+          </span>
+          <span
+            className="font-mono text-xs tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+            data-testid="mobile-clock"
+          >
+            {timeStr}
+          </span>
+        </div>
+        <nav aria-label={t.ariaMobile} className="wrap flex flex-col py-3">
+          {navItems.map((n) => (
             <a
               key={n.id}
               href={n.href}
@@ -183,7 +285,7 @@ function Header() {
   );
 }
 
-function Hero() {
+function Hero({ lang }: { lang: Language }) {
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -191,6 +293,7 @@ function Hero() {
   });
   const portraitY = useTransform(scrollYProgress, [0, 1], [0, 48]);
   const haloScale = useTransform(scrollYProgress, [0, 1], [1, 1.12]);
+  const t = contentByLang[lang].ui.hero;
 
   return (
     <section ref={heroRef} id="inicio" className="relative overflow-hidden z-[1]" aria-labelledby="hero-title">
@@ -207,7 +310,7 @@ function Hero() {
             className="t-label"
             style={{ color: 'var(--brand-text)' }}
           >
-            Full Stack · DevOps · Full Cycle
+            {t.eyebrow}
           </motion.p>
 
           <motion.h1
@@ -218,7 +321,7 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.08, ease: EASE }}
             className="t-hero mt-6 lg:mr-[-8rem]"
           >
-            Olá, sou <span style={{ color: 'var(--brand)' }}>Lucas Mafilzo.</span>
+            {t.greeting} <span style={{ color: 'var(--brand)' }}>Lucas Mafilzo.</span>
           </motion.h1>
 
           <motion.div
@@ -229,10 +332,10 @@ function Hero() {
             className="mt-10 flex flex-wrap gap-3"
           >
             <a href="#projetos" className="btn btn-primary" data-testid="link-ver-projetos">
-              Ver projetos <ArrowRight aria-hidden />
+              {t.ctaProjects} <ArrowRight aria-hidden />
             </a>
             <a href="#contato" className="btn btn-secondary" data-testid="link-conversar">
-              Conversar comigo
+              {t.ctaContact}
             </a>
           </motion.div>
 
@@ -244,15 +347,15 @@ function Hero() {
             className="mt-14 hidden lg:flex gap-10 t-label"
           >
             <div>
-              <dt>Base</dt>
+              <dt>{t.baseLabel}</dt>
               <dd className="m-0 mt-1" style={{ color: 'var(--text-secondary)' }}>
-                Rio de Janeiro, Brasil
+                {t.baseValue}
               </dd>
             </div>
             <div>
-              <dt>Atuação</dt>
+              <dt>{t.focusLabel}</dt>
               <dd className="m-0 mt-1" style={{ color: 'var(--text-secondary)' }}>
-                Front · Back · Infra
+                {t.focusValue}
               </dd>
             </div>
           </motion.dl>
@@ -285,7 +388,10 @@ function Hero() {
   );
 }
 
-function Capabilities({ onSelect }: { onSelect: (id: string) => void }) {
+function Capabilities({ lang, onSelect }: { lang: Language; onSelect: (id: string) => void }) {
+  const { capabilities, ui } = contentByLang[lang];
+  const t = ui.capabilities;
+
   return (
     <section
       id="competencias"
@@ -300,16 +406,16 @@ function Capabilities({ onSelect }: { onSelect: (id: string) => void }) {
           viewport={VIEWPORT}
           transition={{ duration: 0.5, ease: EASE }}
         >
-          <p className="t-label m-0">02 — Na prática</p>
+          <p className="t-label m-0">{t.eyebrow}</p>
           <h2 id="comp-title" className="t-section mt-4">
-            Onde costumo atuar
+            {t.title}
           </h2>
         </motion.div>
 
         <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {capabilities.map((c, i) => (
             <motion.div
-              key={c.title}
+              key={c.project}
               initial={{ opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={VIEWPORT}
@@ -343,7 +449,9 @@ function Capabilities({ onSelect }: { onSelect: (id: string) => void }) {
   );
 }
 
-function About() {
+function About({ lang }: { lang: Language }) {
+  const t = contentByLang[lang].ui.about;
+
   return (
     <section id="sobre" className="section" aria-labelledby="sobre-title">
       <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -354,16 +462,12 @@ function About() {
           viewport={VIEWPORT}
           transition={{ duration: 0.52, ease: EASE }}
         >
-          <p className="t-label m-0">03 — Sobre</p>
+          <p className="t-label m-0">{t.eyebrow}</p>
           <h2 id="sobre-title" className="t-section mt-4">
-            Um pouco sobre mim
+            {t.title}
           </h2>
-          <p className="t-body mt-8">
-            Sou desenvolvedor Full Stack no Rio de Janeiro. Comecei como estagiário na Tergo Tecnologia, onde passei cinco anos trabalhando com Angular, .NET, Node.js e Oracle em sistemas de consulta e painéis em tempo real. Depois fui para a Ploomes mexer com volume alto de dados, relatórios e CI/CD.
-          </p>
-          <p className="t-body mt-5">
-            Sou formado em Análise e Desenvolvimento de Sistemas e estou cursando Engenharia de Software na Descomplica. No dia a dia, gosto de acompanhar o problema de ponta a ponta, do front-end até o deploy, para deixar o sistema mais leve e fácil de manter.
-          </p>
+          <p className="t-body mt-8">{t.p1}</p>
+          <p className="t-body mt-5">{t.p2}</p>
         </motion.div>
 
         <motion.aside
@@ -376,13 +480,13 @@ function About() {
           transition={{ duration: 0.55, delay: 0.1, ease: EASE }}
         >
           <p className="t-label m-0" style={{ color: 'var(--brand-text)' }}>
-            Tempo livre
+            {t.asideEyebrow}
           </p>
           <h3 id="nota-title" className="t-card mt-3">
-            Projetos paralelos
+            {t.asideTitle}
           </h3>
           <p className="t-small mt-4" style={{ fontSize: '1rem', lineHeight: 1.65 }}>
-            Passei mais de dois anos mantendo o Club Penguin Avalanche no tempo livre, um jogo multiplayer de navegador que juntava .NET, Python, React, Redis e código legado em Flash. Também trabalho em inglês e estou estudando japonês.
+            {t.asideBody}
           </p>
         </motion.aside>
       </div>
@@ -396,13 +500,21 @@ function Entry({
   org,
   bullets,
   index,
+  opensNewTab,
 }: {
   period: string;
   role: string;
   org: string;
   bullets?: string[];
   index: number;
+  opensNewTab: string;
 }) {
+  const orgIcon = org.startsWith('Ploomes')
+    ? `${BASE}assets/ploomes-icon.svg`
+    : org.startsWith('Tergo')
+      ? `${BASE}assets/tergo-icon.png`
+      : null;
+
   return (
     <motion.li
       initial={{ opacity: 0, y: 24 }}
@@ -421,8 +533,18 @@ function Entry({
       </p>
       <div className="lg:col-span-9 min-w-0">
         <h3 className="t-card">{role}</h3>
-        <p className="m-0 mt-1" style={{ color: 'var(--text-secondary)' }}>
-          {org}
+        <p className="m-0 mt-1.5 flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
+          {orgIcon && (
+            <img
+              src={orgIcon}
+              alt=""
+              aria-hidden="true"
+              width={16}
+              height={16}
+              className="w-4 h-4 object-contain rounded-[3px] flex-none"
+            />
+          )}
+          <span>{org}</span>
         </p>
         {bullets && (
           <ul className="mt-4 grid gap-2 p-0 m-0 list-none">
@@ -445,7 +567,7 @@ function Entry({
                         style={{ color: 'var(--brand-text)' }}
                       >
                         Credilink
-                        <span className="sr-only"> (abre em nova aba)</span>
+                        <span className="sr-only">{opensNewTab}</span>
                       </a>
                       {b.split('Credilink')[1]}
                     </>
@@ -462,7 +584,10 @@ function Entry({
   );
 }
 
-function Timeline() {
+function Timeline({ lang }: { lang: Language }) {
+  const { experience, education, ui } = contentByLang[lang];
+  const t = ui.timeline;
+
   return (
     <section id="trajetoria" className="section" aria-labelledby="traj-title" style={{ paddingTop: 0 }}>
       <div className="wrap">
@@ -473,15 +598,15 @@ function Timeline() {
           viewport={VIEWPORT}
           transition={{ duration: 0.5, ease: EASE }}
         >
-          <p className="t-label m-0">04 — Experiência</p>
+          <p className="t-label m-0">{t.eyebrow}</p>
           <h2 id="traj-title" className="t-section mt-4">
-            Trajetória
+            {t.title}
           </h2>
         </motion.div>
 
         <ol className="mt-10 border-t list-none p-0 m-0">
           {experience.map((e, i) => (
-            <Entry key={e.period + e.role} {...e} index={i} />
+            <Entry key={`${lang}-${i}`} {...e} index={i} opensNewTab={t.opensNewTab} />
           ))}
         </ol>
 
@@ -492,11 +617,11 @@ function Timeline() {
           viewport={VIEWPORT}
           transition={{ duration: 0.4, ease: EASE }}
         >
-          Formação acadêmica
+          {t.educationTitle}
         </motion.h3>
         <ol className="mt-4 border-t list-none p-0 m-0">
           {education.map((e, i) => (
-            <Entry key={e.role} {...e} index={i} />
+            <Entry key={`${lang}-edu-${i}`} {...e} index={i} opensNewTab={t.opensNewTab} />
           ))}
         </ol>
       </div>
@@ -504,8 +629,10 @@ function Timeline() {
   );
 }
 
-function Contact() {
+function Contact({ lang }: { lang: Language }) {
   const [copied, setCopied] = useState(false);
+  const t = contentByLang[lang].ui.contact;
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(EMAIL);
@@ -525,17 +652,15 @@ function Contact() {
           viewport={VIEWPORT}
           transition={{ duration: 0.52, ease: EASE }}
         >
-          <p className="t-label m-0">05 — Contato</p>
+          <p className="t-label m-0">{t.eyebrow}</p>
           <h2
             id="contato-title"
             className="t-section mt-4"
             style={{ maxWidth: '18ch', fontSize: 'clamp(2.25rem, 5vw, 4.25rem)' }}
           >
-            Vamos <span style={{ color: 'var(--brand)' }}>conversar?</span>
+            {t.titlePrefix} <span style={{ color: 'var(--brand)' }}>{t.titleAccent}</span>
           </h2>
-          <p className="t-lead mt-6">
-            Se quiser falar sobre alguma vaga, projeto ou arquitetura, é só mandar um e-mail ou chamar no LinkedIn.
-          </p>
+          <p className="t-lead mt-6">{t.lead}</p>
         </motion.div>
 
         <motion.div
@@ -546,7 +671,7 @@ function Contact() {
           transition={{ duration: 0.52, delay: 0.1, ease: EASE }}
         >
           <div>
-            <p className="t-label m-0">E-mail</p>
+            <p className="t-label m-0">{t.emailLabel}</p>
             <p
               className="m-0 mt-2 font-semibold text-lg"
               style={{ overflowWrap: 'anywhere' }}
@@ -557,7 +682,7 @@ function Contact() {
           </div>
           <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3">
             <a href={`mailto:${EMAIL}`} className="btn btn-primary" data-testid="link-email">
-              <Mail aria-hidden /> Enviar e-mail
+              <Mail aria-hidden /> {t.sendEmail}
             </a>
             <button
               type="button"
@@ -566,11 +691,11 @@ function Contact() {
               data-testid="button-copy-email"
             >
               {copied ? <Check aria-hidden style={{ color: 'var(--success)' }} /> : <Copy aria-hidden />}
-              {copied ? 'E-mail copiado' : 'Copiar e-mail'}
+              {copied ? t.copiedEmail : t.copyEmail}
             </button>
           </div>
           <span role="status" className="sr-only">
-            {copied ? 'E-mail copiado para a área de transferência.' : ''}
+            {copied ? t.copiedSr : ''}
           </span>
           <ul className="list-none p-0 m-0 border-t">
             {[
@@ -603,40 +728,50 @@ function Contact() {
       </div>
       <footer className="wrap mt-24 pt-8 border-t flex flex-col sm:flex-row justify-between gap-2 t-label">
         <span>Lucas Mafilzo · {new Date().getFullYear()}</span>
-        <span>Rio de Janeiro, Brasil</span>
+        <span>{t.footerLocation}</span>
       </footer>
     </section>
   );
 }
 
 export default function Portfolio() {
+  const [lang, setLang] = useState<Language>('en');
   const [selected, setSelected] = useState(0);
 
-  const selectProject = useCallback((id: string) => {
-    const i = projects.findIndex((p) => p.id === id);
-    if (i >= 0) setSelected(i);
-    const target = document.getElementById('projetos');
-    target?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-    setTimeout(() => document.getElementById(`tab-${id}`)?.focus({ preventScroll: true }), 400);
-  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
+    document.title = contentByLang[lang].ui.pageTitle;
+  }, [lang]);
+
+  const selectProject = useCallback(
+    (id: string) => {
+      const list = contentByLang[lang].projects;
+      const i = list.findIndex((p) => p.id === id);
+      if (i >= 0) setSelected(i);
+      const target = document.getElementById('projetos');
+      target?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+      setTimeout(() => document.getElementById(`tab-${id}`)?.focus({ preventScroll: true }), 400);
+    },
+    [lang],
+  );
 
   return (
     <MotionConfig reducedMotion="user">
       <AmbientBackground />
       <ScrollProgressBar />
       <a href="#conteudo-principal" className="skip" data-testid="link-skip">
-        Pular para o conteúdo
+        {contentByLang[lang].ui.skipToContent}
       </a>
-      <Header />
+      <Header lang={lang} setLang={setLang} />
       <main id="conteudo-principal" tabIndex={-1} className="outline-none relative z-[1]">
-        <Hero />
-        <ProductMap selected={selected} setSelected={setSelected} />
-        <Capabilities onSelect={selectProject} />
-        <About />
-        <Timeline />
-        <Contact />
+        <Hero lang={lang} />
+        <ProductMap lang={lang} selected={selected} setSelected={setSelected} />
+        <Capabilities lang={lang} onSelect={selectProject} />
+        <About lang={lang} />
+        <Timeline lang={lang} />
+        <Contact lang={lang} />
       </main>
     </MotionConfig>
   );
